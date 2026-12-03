@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="nl-BE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editie 07 · Aftelkalender</title>
+  <style>
+    :root {
+      color: #000;
+      background: #fff;
+      font-family: Helvetica, Arial, sans-serif;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      --pink: #fbe4f0;
+      --edge: clamp(1rem, 2.5vw, 2.8rem);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    [hidden] { display: none !important; }
+    a { color: inherit; text-underline-offset: .22em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
+
+    .poster {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100svh;
+      grid-template-rows: minmax(1.5rem, 1fr) auto minmax(7rem, 1fr);
+      justify-items: center;
+      padding: var(--edge);
+      text-align: center;
+    }
+
+    .date-stack {
+      display: grid;
+      grid-row: 2;
+      justify-items: center;
+      text-transform: uppercase;
+    }
+
+    .weekday { font-size: clamp(1.05rem, 4.2vmin, 2.65rem); line-height: 1.1; }
+    .day { font-size: clamp(6.6rem, 25.5vmin, 16rem); line-height: .8; }
+    .month { font-size: clamp(3.2rem, 14.5vmin, 9.2rem); line-height: .93; }
+
+    .countdown {
+      grid-row: 3;
+      align-self: center;
+      padding-block: .8rem;
+    }
+
+    .clock {
+      display: block;
+      font-size: clamp(1.65rem, 8.6vmin, 5.2rem);
+      line-height: 1.05;
+      white-space: nowrap;
+    }
+
+    .calendar {
+      display: grid;
+      gap: clamp(.9rem, 3vmin, 2.6rem);
+      align-content: space-between;
+      min-height: 100vh;
+      min-height: 100svh;
+      padding: var(--edge);
+    }
+
+    .calendar h1 {
+      margin: 0;
+      font-size: clamp(2.1rem, 10.9vmin, 6.4rem);
+      line-height: .95;
+      text-transform: uppercase;
+    }
+
+    .month-grid {
+      display: grid;
+      width: min(100%, 93vmin, 60rem);
+      margin: 0 auto;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      justify-items: center;
+      align-items: center;
+      gap: clamp(.1rem, .5vmin, .45rem);
+    }
+
+    .calendar-day {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 1.1;
+      font-size: clamp(1.05rem, 8.7vmin, 5.8rem);
+      line-height: 1;
+    }
+
+    .calendar-day[aria-current="date"] span {
+      text-decoration: underline;
+      text-decoration-thickness: .055em;
+      text-underline-offset: .12em;
+    }
+
+    .calendar-day[data-deadline]::before {
+      content: "";
+      width: min(90%, 1.24em);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--pink);
+    }
+
+    .calendar-day[data-deadline] span { display: none; }
+
+    .calendar-year {
+      justify-self: end;
+      font-size: clamp(2.25rem, 10.3vmin, 6rem);
+      line-height: .85;
+    }
+
+    @media (max-width: 600px) {
+      .calendar { min-height: auto; gap: 1.4rem; }
+      .month-grid { width: 100%; }
+      .calendar-day { font-size: clamp(1.1rem, 7.4vw, 2.8rem); }
+    }
+
+    @media (max-height: 500px) and (min-width: 601px) {
+      .day { font-size: 25.5vmin; }
+      .month { font-size: 14.5vmin; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="poster" aria-label="Datum en aftelling">
+      <time class="date-stack" id="today" hidden>
+        <span class="weekday" id="weekday"></span>
+        <span class="day" id="day"></span>
+        <span class="month" id="month"></span>
+      </time>
+      <div class="countdown">
+        <time class="clock" id="clock" role="timer" aria-live="off"></time>
+      </div>
+    </section>
+
+    <section class="calendar" id="kalender" aria-labelledby="calendar-month" hidden>
+      <h1 id="calendar-month"></h1>
+      <div class="month-grid" id="month-grid" role="group" aria-labelledby="calendar-month"></div>
+      <span class="calendar-year" id="calendar-year"></span>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const timezone = 'Europe/Brussels';
+    const locale = 'nl-BE';
+    const endTime = Date.parse('2026-12-18T00:00:00+01:00');
+    const dateFormat = new Intl.DateTimeFormat(locale, {
+      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+    });
+    const weekdayFormat = new Intl.DateTimeFormat(locale, { timeZone: timezone, weekday: 'long' });
+    const monthFormat = new Intl.DateTimeFormat(locale, { timeZone: timezone, month: 'long' });
+    const fullFormat = new Intl.DateTimeFormat(locale, { timeZone: timezone, dateStyle: 'full' });
+    const monthAbbreviations = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    const pad = number => String(number).padStart(2, '0');
+
+    const today = document.getElementById('today');
+    const weekday = document.getElementById('weekday');
+    const dayLabel = document.getElementById('day');
+    const monthLabel = document.getElementById('month');
+    const calendar = document.getElementById('kalender');
+    const calendarMonth = document.getElementById('calendar-month');
+    const calendarYear = document.getElementById('calendar-year');
+    const monthGrid = document.getElementById('month-grid');
+    const clock = document.getElementById('clock');
+    let shownDay;
+    let shownSeconds;
+
+    function brusselsDate(instant) {
+      const parts = Object.fromEntries(dateFormat.formatToParts(instant).map(part => [part.type, part.value]));
+      return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) };
+    }
+
+    function dateKey({ year, month, day }) {
+      return `${year}-${pad(month)}-${pad(day)}`;
+    }
+
+    const deadlineDay = dateKey(brusselsDate(endTime));
+
+    function renderCalendar({ year, month, day }, now) {
+      calendarMonth.textContent = monthFormat.format(now);
+      calendarYear.textContent = year;
+      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const startColumn = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7 + 1;
+      const cells = document.createDocumentFragment();
+
+      for (let date = 1; date <= daysInMonth; date++) {
+        const cell = document.createElement('time');
+        const number = document.createElement('span');
+        const key = dateKey({ year, month, day: date });
+        const isDeadline = key === deadlineDay;
+        cell.className = 'calendar-day';
+        cell.dateTime = key;
+        number.textContent = pad(date);
+        cell.append(number);
+        if (date === 1) cell.style.gridColumnStart = startColumn;
+        if (date === day) cell.setAttribute('aria-current', 'date');
+        if (isDeadline) cell.dataset.deadline = '';
+        const label = fullFormat.format(new Date(Date.UTC(year, month - 1, date, 12)));
+        cell.setAttribute('aria-label', label);
+        cells.append(cell);
+      }
+
+      monthGrid.replaceChildren(cells);
+      calendar.hidden = false;
+    }
+
+    function render(now = Date.now()) {
+      const date = brusselsDate(now);
+      const key = dateKey(date);
+      if (key !== shownDay) {
+        shownDay = key;
+        today.dateTime = key;
+        today.setAttribute('aria-label', fullFormat.format(now));
+        weekday.textContent = weekdayFormat.format(now);
+        dayLabel.textContent = pad(date.day);
+        monthLabel.textContent = monthAbbreviations[date.month - 1];
+        today.hidden = false;
+        renderCalendar(date, now);
+      }
+
+      const remaining = Math.max(0, Math.ceil((endTime - now) / 1000));
+      if (remaining === shownSeconds) return;
+      shownSeconds = remaining;
+      const hours = Math.floor(remaining / 3600);
+      const minutes = Math.floor(remaining / 60) % 60;
+      const seconds = remaining % 60;
+      clock.dateTime = `PT${hours}H${minutes}M${seconds}S`;
+      clock.textContent = `${pad(hours)} : ${pad(minutes)} : ${pad(seconds)}`;
+      clock.setAttribute('aria-label', `${hours} uur, ${minutes} minuten en ${seconds} seconden`);
+    }
+
+    function tick() {
+      const now = Date.now();
+      render(now);
+      setTimeout(tick, 1000 - now % 1000);
+    }
+
+    tick();
+    window.addEventListener('pageshow', () => render());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) render();
+    });
+  </script>
+</body>
+</html>

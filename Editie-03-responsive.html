@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="nl-BE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editie 03</title>
+  <style>
+    :root {
+      --red: #ff0000;
+      --blue: #aadeff;
+      --white: #ffffff;
+      background: var(--red);
+    }
+
+    body {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      place-items: center;
+    }
+
+    .circle {
+      width: 55.2vmin;
+      width: min(55.2vw, 55.2dvh);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--white);
+    }
+
+    .dead-end {
+      display: none;
+      width: min(38.7vw, 27.38vh);
+      width: min(38.7vw, 27.38dvh);
+      aspect-ratio: 178 / 284;
+      grid-template-rows: 11.27% 1fr;
+      justify-items: center;
+    }
+
+    .dead-end::before,
+    .dead-end::after {
+      display: block;
+      content: "";
+    }
+
+    .dead-end::before {
+      width: 100%;
+      background: var(--red);
+    }
+
+    .dead-end::after {
+      width: 31.46%;
+      background: var(--white);
+    }
+
+    @media (max-width: 600px) {
+      :root { background: var(--blue); }
+      .circle { display: none; }
+      .dead-end { display: grid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="circle" role="img" aria-label="Witte cirkel op een rode achtergrond"></div>
+  <div class="dead-end" role="img" aria-label="Teken voor een doodlopende straat op een blauwe achtergrond"></div>
+</body>
+</html>
